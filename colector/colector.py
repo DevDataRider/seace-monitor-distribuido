@@ -93,15 +93,18 @@ def recolectar():
 
 
 def main():
-    _, canal = conectar(cfg)
-    declarar_cola(canal, cfg.cola_nuevas)
-
+    # Conexion de corta duracion: se abre, publica y se cierra en cada ciclo.
+    # Si se mantuviera abierta durante los minutos de time.sleep(), pika no
+    # procesa el heartbeat y RabbitMQ cierra el socket por "missed heartbeats".
     while True:
         try:
+            conexion, canal = conectar(cfg)
+            declarar_cola(canal, cfg.cola_nuevas)
             registros = recolectar()
             for r in registros:
                 publicar(canal, cfg.cola_nuevas, construir_mensaje(r))
             log.info(f"Publicados {len(registros)} mensajes en '{cfg.cola_nuevas}'")
+            conexion.close()
         except Exception as e:
             log.error(f"Error en ciclo de recoleccion: {e}")
         time.sleep(cfg.intervalo_colector)
