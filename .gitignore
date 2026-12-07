@@ -1,0 +1,19 @@
+# Secretos y entorno local
+.env
+*.env.local
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Docker / datos locales
+pgdata/
+*.log
+
+# Editor
+.vs/
+.vscode/
+
+# Copia de referencia del repo original (solo lectura, no se versiona)
+referencia/

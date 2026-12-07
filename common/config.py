@@ -1,0 +1,35 @@
+import os
+
+
+class Config:
+    """Centraliza la lectura de variables de entorno: nada de hosts/puertos
+    ni credenciales escritos a mano en los servicios."""
+
+    def __init__(self):
+        self.modo_demo = os.environ.get("MODO_DEMO", "0") == "1"
+
+        # RabbitMQ
+        self.rabbitmq_host = os.environ.get("RABBITMQ_HOST", "rabbitmq")
+        self.rabbitmq_port = int(os.environ.get("RABBITMQ_PORT", "5672"))
+        self.rabbitmq_user = os.environ.get("RABBITMQ_USER", "guest")
+        self.rabbitmq_password = os.environ.get("RABBITMQ_PASSWORD", "guest")
+        self.cola_nuevas = os.environ.get("COLA_NUEVAS", "nuevas")
+        self.cola_filtradas = os.environ.get("COLA_FILTRADAS", "filtradas")
+
+        # Postgres
+        self.postgres_host = os.environ.get("POSTGRES_HOST", "postgres")
+        self.postgres_port = int(os.environ.get("POSTGRES_PORT", "5432"))
+        self.postgres_db = os.environ.get("POSTGRES_DB", "seace")
+        self.postgres_user = os.environ.get("POSTGRES_USER", "seace")
+        self.postgres_password = os.environ.get("POSTGRES_PASSWORD", "seace")
+
+        # SEACE (solo se usa si MODO_DEMO=0)
+        self.seace_base = os.environ.get("SEACE_BASE", "https://prod6.seace.gob.pe")
+        self.seace_path = os.environ.get(
+            "SEACE_PATH", "/v1/s8uit-services/buscadorpublico/contrataciones/buscador"
+        )
+
+        self.intervalo_colector = int(os.environ.get("COLECTOR_INTERVALO_SEGUNDOS", "300"))
+
+
+cfg = Config()

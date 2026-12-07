@@ -1,0 +1,181 @@
+[
+  {
+    "idContrato": "DEMO-001",
+    "desObjetoContrato": "Mantenimiento de techos metalicos en local institucional",
+    "nomEntidad": "Municipalidad Distrital de Comas",
+    "nomObjetoContrato": "Servicio",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "15/12/2026",
+    "_etapas": [
+      {"nomEtapaContrato": "Publicacion", "fecIni": "01/12/2026", "fecFin": "05/12/2026"}
+    ],
+    "_documentos": [
+      {"idContratoArchivo": "1001", "nombre": "TDR.pdf"}
+    ]
+  },
+  {
+    "idContrato": "DEMO-002",
+    "desObjetoContrato": "Servicio de limpieza de oficinas administrativas",
+    "nomEntidad": "Gobierno Regional de Lima",
+    "nomObjetoContrato": "Servicio",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "10/12/2026",
+    "_etapas": [],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-003",
+    "desObjetoContrato": "Construccion de cerco perimetrico de concreto armado",
+    "nomEntidad": "Municipalidad Provincial de Huaral",
+    "nomObjetoContrato": "Obra",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "20/12/2026",
+    "_etapas": [
+      {"nomEtapaContrato": "Convocatoria", "fecIni": "01/12/2026", "fecFin": "08/12/2026"}
+    ],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-004",
+    "desObjetoContrato": "Consultoria para elaboracion de expediente tecnico",
+    "nomEntidad": "Ministerio de Vivienda",
+    "nomObjetoContrato": "Consultoria",
+    "nomEstadoContrato": "Convocado",
+    "cotizar": true,
+    "fecFinCotizacion": "18/12/2026",
+    "_etapas": [],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-005",
+    "desObjetoContrato": "Adquisicion de equipos de computo",
+    "nomEntidad": "Universidad Nacional del Callao",
+    "nomObjetoContrato": "Bien",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "22/12/2026",
+    "_etapas": [],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-006",
+    "desObjetoContrato": "Instalacion de cobertura de estructura metalica en almacen",
+    "nomEntidad": "Essalud Red Rebagliati",
+    "nomObjetoContrato": "Servicio",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "14/12/2026",
+    "_etapas": [
+      {"nomEtapaContrato": "Buena pro", "fecIni": "05/12/2026", "fecFin": "09/12/2026"}
+    ],
+    "_documentos": [
+      {"idContratoArchivo": "1006", "nombre": "Planos.pdf"}
+    ]
+  },
+  {
+    "idContrato": "DEMO-007",
+    "desObjetoContrato": "Obra de refaccion de pabellon escolar",
+    "nomEntidad": "UGEL Lima Norte",
+    "nomObjetoContrato": "Obra",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": false,
+    "fecFinCotizacion": "25/12/2026",
+    "_etapas": [],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-008",
+    "desObjetoContrato": "Servicio de soldadura y fierro para estructura de taller",
+    "nomEntidad": "Sedapal",
+    "nomObjetoContrato": "Servicio",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "11/12/2026",
+    "_etapas": [],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-009",
+    "desObjetoContrato": "Suministro de utiles de escritorio",
+    "nomEntidad": "Municipalidad Distrital de Ate",
+    "nomObjetoContrato": "Bien",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "16/12/2026",
+    "_etapas": [],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-010",
+    "desObjetoContrato": "Remodelacion de fachada de edificio municipal",
+    "nomEntidad": "Municipalidad Distrital de Surco",
+    "nomObjetoContrato": "Obra",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "19/12/2026",
+    "_etapas": [],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-011",
+    "desObjetoContrato": "Contratista para mantenimiento de techado industrial",
+    "nomEntidad": "Electroperu S.A.",
+    "nomObjetoContrato": "Servicio",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "13/12/2026",
+    "_etapas": [
+      {"nomEtapaContrato": "Publicacion", "fecIni": "02/12/2026", "fecFin": "06/12/2026"}
+    ],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-011",
+    "desObjetoContrato": "Contratista para mantenimiento de techado industrial",
+    "nomEntidad": "Electroperu S.A.",
+    "nomObjetoContrato": "Servicio",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "13/12/2026",
+    "_etapas": [
+      {"nomEtapaContrato": "Publicacion", "fecIni": "02/12/2026", "fecFin": "06/12/2026"}
+    ],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-012",
+    "desObjetoContrato": "Mantenimiento preventivo de ascensores",
+    "nomEntidad": "Hospital Nacional Dos de Mayo",
+    "nomObjetoContrato": "Servicio",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "17/12/2026",
+    "_etapas": [],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-013",
+    "desObjetoContrato": "Capacitacion en seguridad ocupacional",
+    "nomEntidad": "Ministerio de Trabajo",
+    "nomObjetoContrato": "Servicio",
+    "nomEstadoContrato": "Vigente",
+    "cotizar": true,
+    "fecFinCotizacion": "21/12/2026",
+    "_etapas": [],
+    "_documentos": []
+  },
+  {
+    "idContrato": "DEMO-014",
+    "desObjetoContrato": "Obra civil para ampliacion de almacen",
+    "nomEntidad": "Petroperu S.A.",
+    "nomObjetoContrato": "Obra",
+    "nomEstadoContrato": "Pendiente",
+    "cotizar": true,
+    "fecFinCotizacion": "23/12/2026",
+    "_etapas": [],
+    "_documentos": []
+  }
+]
