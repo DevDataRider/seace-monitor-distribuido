@@ -59,14 +59,15 @@ def recolectar():
 
 
 def main():
-    # Conexion de corta duracion: se abre, publica y se cierra en cada ciclo.
-    # Si se mantuviera abierta durante los minutos de time.sleep(), pika no
-    # procesa el heartbeat y RabbitMQ cierra el socket por "missed heartbeats".
+    # Orden: primero se descarga de SEACE (puede tardar decenas de segundos) y SOLO despues se abre
+    # la conexion AMQP, se publica y se cierra. Asi la conexion nunca queda abierta durante una
+    # llamada lenta ni durante time.sleep(): pika no procesa heartbeats mientras el hilo esta
+    # ocupado y RabbitMQ la cerraria por "missed heartbeats".
     while True:
         try:
+            registros = recolectar()
             conexion, canal = conectar(cfg)
             declarar_cola(canal, cfg.cola_nuevas)
-            registros = recolectar()
             for r in registros:
                 publicar(canal, cfg.cola_nuevas, construir_mensaje(r))
             log.info(f"Publicados {len(registros)} mensajes en '{cfg.cola_nuevas}'")
