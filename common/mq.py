@@ -11,16 +11,18 @@ EXCHANGE_DLX = "seace.dlx"
 MAX_REINTENTOS = 3
 
 
-def conectar(cfg):
+def conectar(cfg, heartbeat=30):
     """Conecta a RabbitMQ con backoff exponencial: depends_on de Compose solo
-    espera a que el contenedor arranque, no a que el broker acepte conexiones."""
+    espera a que el contenedor arranque, no a que el broker acepte conexiones.
+    Un consumidor lento (llamadas HTTP dentro del callback) pasa un heartbeat
+    alto para que el broker no cierre la conexion mientras pika esta ocupado."""
     intento = 0
     while True:
         try:
             credenciales = pika.PlainCredentials(cfg.rabbitmq_user, cfg.rabbitmq_password)
             parametros = pika.ConnectionParameters(
                 host=cfg.rabbitmq_host, port=cfg.rabbitmq_port,
-                credentials=credenciales, heartbeat=30,
+                credentials=credenciales, heartbeat=heartbeat,
             )
             conexion = pika.BlockingConnection(parametros)
             canal = conexion.channel()

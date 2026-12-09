@@ -29,6 +29,9 @@ class Config:
             "SEACE_PATH", "/v1/s8uit-services/buscadorpublico/contrataciones/buscador"
         )
 
+        # pausa simulada por mensaje en MODO_DEMO (permite ver el reparto entre replicas)
+        self.filtro_pausa_demo = float(os.environ.get("FILTRO_PAUSA_DEMO", "0"))
+
         self.intervalo_colector = int(os.environ.get("COLECTOR_INTERVALO_SEGUNDOS", "300"))
 
 
