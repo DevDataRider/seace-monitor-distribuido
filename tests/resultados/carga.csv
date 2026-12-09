@@ -1,0 +1,10 @@
+configuracion,corrida,mensajes,segundos,mensajes_por_segundo
+1 replica(s),1,500,130.19,3.84
+1 replica(s),2,500,106.09,4.71
+1 replica(s),3,500,106.80,4.68
+1 replica(s),mediana,500,106.80,4.68
+2 replica(s),1,500,51.90,9.63
+2 replica(s),2,500,51.72,9.67
+2 replica(s),3,500,53.74,9.30
+2 replica(s),mediana,500,51.90,9.63
+linea base secuencial,1,500,100.45,4.98
