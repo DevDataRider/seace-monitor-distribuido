@@ -1,0 +1,7 @@
+# Override SOLO para tests/dia4_fallos.py (se pasa con -f junto a compose.yml).
+# Sube la pausa simulada del filtro a 1 s: con 40 mensajes da una ventana de 20-40 s
+# para provocar el fallo "en medio del procesamiento" sin depender de la suerte.
+services:
+  filtro:
+    environment:
+      FILTRO_PAUSA_DEMO: "1"
