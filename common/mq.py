@@ -82,12 +82,14 @@ def consumir(canal, cola, callback, prefetch=1):
             log.warning(f"Mensaje agoto reintentos ({MAX_REINTENTOS}), va a {cola}.dlq")
             ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
         else:
-            # se reencola a mano (no con requeue=True) para poder llevar la cuenta de intentos
-            ch.basic_ack(delivery_tag=method.delivery_tag)
+            # se reencola a mano (no con requeue=True) para poder llevar la cuenta de intentos.
+            # Primero se publica el reintento y DESPUES se hace ACK: si el proceso muere entre
+            # ambos pasos el mensaje original se reentrega (peor caso: duplicado, nunca perdida).
             nuevas_props = pika.BasicProperties(
                 delivery_mode=2, headers={"x-reintentos": intentos_previos + 1},
             )
             ch.basic_publish(exchange="", routing_key=cola, body=body, properties=nuevas_props)
+            ch.basic_ack(delivery_tag=method.delivery_tag)
 
     canal.basic_consume(queue=cola, on_message_callback=_on_message)
     canal.start_consuming()
