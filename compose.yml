@@ -47,3 +47,20 @@ services:
         condition: service_healthy
     networks: [seace_net]
     restart: on-failure
+
+  filtro:
+    build:
+      context: .
+      dockerfile: filtro/Dockerfile
+    env_file: .env
+    environment:
+      # pausa simulada en demo: sin ella un solo consumidor vaciaria la cola antes de que la otra replica reciba nada
+      FILTRO_PAUSA_DEMO: "0.2"
+    # 2 replicas = competing consumers sobre 'nuevas' (no 3, por la RAM de 8 GB)
+    deploy:
+      replicas: 2
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks: [seace_net]
+    restart: on-failure
