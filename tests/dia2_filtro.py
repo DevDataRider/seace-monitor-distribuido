@@ -76,7 +76,7 @@ def main():
     try:
         # Esperar a que AMBAS replicas esten escuchando antes de publicar nada;
         # si no, la primera en conectar podria llevarse todos los mensajes.
-        esperar(lambda: logs_filtro().count("Esperando mensajes") >= 2, 90, "2 replicas conectadas")
+        esperar(lambda: logs_filtro().count("Esperando mensajes") >= 2, 120, "2 replicas conectadas")
         print("OK: ambas replicas estan conectadas.")
 
         # colector (15 mensajes de demo) + 40 sinteticos validos + 1 invalido

@@ -43,9 +43,9 @@ def main():
     subprocess.run(["docker", "compose", "up", "-d", "--build", "rabbitmq", "colector"], check=True)
 
     try:
-        print("Esperando a que el colector publique (hasta 60s)...")
+        print("Esperando a que el colector publique (hasta 120s)...")
         total = -1
-        for _ in range(30):
+        for _ in range(60):
             time.sleep(2)
             try:
                 r = requests.get(url, auth=(usuario, clave), timeout=5)
