@@ -64,3 +64,38 @@ services:
         condition: service_healthy
     networks: [seace_net]
     restart: on-failure
+
+  notificador:
+    build:
+      context: .
+      dockerfile: notificador/Dockerfile
+    env_file: .env
+    # Sin puerto, no hay endpoint que sondear: la salud la dan restart + dependencias sanas
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks: [seace_net]
+    restart: on-failure
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    env_file: .env
+    ports:
+      - "${API_PORT:-8000}:${API_PORT:-8000}"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks: [seace_net]
+    # /estado devuelve 503 si Postgres o RabbitMQ no responden: urlopen falla y el contenedor queda unhealthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen('http://localhost:'+os.environ.get('API_PORT','8000')+'/estado')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: on-failure
