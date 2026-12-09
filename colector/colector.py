@@ -7,17 +7,10 @@ import requests
 
 from common.config import cfg
 from common.mq import conectar, declarar_cola, publicar
+from common.seace import HEADERS
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [colector] %(message)s")
 log = logging.getLogger("colector")
-
-HEADERS = {
-    "Accept": "application/json",
-    "Accept-Language": "es,en-US;q=0.9,en;q=0.8",
-    "Referer": f"{cfg.seace_base}/buscador-publico/contrataciones",
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                  "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-}
 
 
 def obtener_todos_real():
@@ -29,30 +22,6 @@ def obtener_todos_real():
         return r.json().get("data", [])
     except Exception as e:
         log.error(f"No se pudo conectar al SEACE: {e}")
-        return []
-
-
-def obtener_detalle_real(id_contrato):
-    url = f"{cfg.seace_base}/v1/s8uit-services/buscadorpublico/contrataciones/listar-completo"
-    try:
-        r = requests.get(url, headers=HEADERS, params={"id_contrato": id_contrato}, timeout=30)
-        r.raise_for_status()
-        return r.json().get("uitContratoEtapaProjectionList", [])
-    except Exception as e:
-        log.warning(f"Sin detalle de {id_contrato}: {e}")
-        return []
-
-
-def obtener_documentos_real(id_contrato):
-    url = (f"{cfg.seace_base}/v1/s8uit-services/archivo/archivos-publico/"
-           f"listar-archivos-contrato/{id_contrato}/1")
-    try:
-        r = requests.get(url, headers=HEADERS, timeout=30)
-        r.raise_for_status()
-        docs = r.json()
-        return docs if isinstance(docs, list) else []
-    except Exception as e:
-        log.warning(f"Sin documentos de {id_contrato}: {e}")
         return []
 
 
@@ -69,8 +38,9 @@ def construir_mensaje(r):
         "entidad": r.get("nomEntidad", "") or "",
         "estado": r.get("nomEstadoContrato", "") or "",
         "cotizar": bool(r.get("cotizar", False)),
-        "etapas": r.get("_etapas", []),
-        "documentos": r.get("_documentos", []),
+        # etapas y documentos los agrega el 'filtro' solo a lo que pasa los filtros
+        "etapas": [],
+        "documentos": [],
         "ts": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -84,10 +54,6 @@ def recolectar():
         return registros
 
     registros = obtener_todos_real()
-    for r in registros:
-        idc = r.get("idContrato")
-        r["_etapas"] = obtener_detalle_real(idc)
-        r["_documentos"] = obtener_documentos_real(idc)
     log.info(f"Descargados {len(registros)} registros del SEACE")
     return registros
 
