@@ -8,17 +8,24 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [db] %(message)s")
 log = logging.getLogger("db")
 
 
-def conectar(cfg):
-    """Conecta a Postgres con backoff exponencial (misma razon que mq.conectar)."""
+def abrir(cfg, autocommit=True):
+    """Un solo intento de conexion (la API lo usa por peticion: debe fallar rapido)."""
+    conexion = psycopg2.connect(
+        host=cfg.postgres_host, port=cfg.postgres_port,
+        dbname=cfg.postgres_db, user=cfg.postgres_user,
+        password=cfg.postgres_password, connect_timeout=5,
+    )
+    conexion.autocommit = autocommit
+    return conexion
+
+
+def conectar(cfg, autocommit=True):
+    """Conecta a Postgres con backoff exponencial (misma razon que mq.conectar).
+    El notificador pide autocommit=False para decidir el commit tras enviar el correo."""
     intento = 0
     while True:
         try:
-            conexion = psycopg2.connect(
-                host=cfg.postgres_host, port=cfg.postgres_port,
-                dbname=cfg.postgres_db, user=cfg.postgres_user,
-                password=cfg.postgres_password,
-            )
-            conexion.autocommit = True
+            conexion = abrir(cfg, autocommit)
             log.info("Conectado a Postgres")
             return conexion
         except Exception as e:

@@ -13,6 +13,7 @@ class Config:
         self.rabbitmq_port = int(os.environ.get("RABBITMQ_PORT", "5672"))
         self.rabbitmq_user = os.environ.get("RABBITMQ_USER", "guest")
         self.rabbitmq_password = os.environ.get("RABBITMQ_PASSWORD", "guest")
+        self.mq_heartbeat = int(os.environ.get("RABBITMQ_HEARTBEAT", "600"))
         self.cola_nuevas = os.environ.get("COLA_NUEVAS", "nuevas")
         self.cola_filtradas = os.environ.get("COLA_FILTRADAS", "filtradas")
 
@@ -31,6 +32,19 @@ class Config:
 
         # pausa simulada por mensaje en MODO_DEMO (permite ver el reparto entre replicas)
         self.filtro_pausa_demo = float(os.environ.get("FILTRO_PAUSA_DEMO", "0"))
+
+        # Correo (solo modo real); sin valores por defecto personales
+        self.smtp_host = os.environ.get("SMTP_HOST", "")
+        self.smtp_port = int(os.environ.get("SMTP_PORT", "465"))
+        self.email_destino = os.environ.get("EMAIL_DESTINO", "")
+        self.email_remitente = os.environ.get("EMAIL_REMITENTE", "")
+        self.email_password = os.environ.get("EMAIL_PASSWORD", "")
+
+        # API: sin valores por defecto para que nunca haya credenciales "de fabrica"
+        self.api_usuario = os.environ.get("API_USUARIO", "")
+        self.api_password = os.environ.get("API_PASSWORD", "")
+        self.jwt_secret = os.environ.get("JWT_SECRET", "")
+        self.jwt_expira_minutos = int(os.environ.get("JWT_EXPIRA_MINUTOS", "60"))
 
         self.intervalo_colector = int(os.environ.get("COLECTOR_INTERVALO_SEGUNDOS", "300"))
 
