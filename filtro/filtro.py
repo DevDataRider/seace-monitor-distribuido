@@ -58,7 +58,8 @@ def enriquecer(msg):
 def main():
     while True:
         try:
-            # heartbeat alto (RABBITMQ_HEARTBEAT): el callback puede tardar (HTTP a SEACE) y pika no atiende heartbeats mientras tanto
+            # RABBITMQ_HEARTBEAT (60 s): mayor que lo que dura el callback (2 llamadas a SEACE de SEACE_TIMEOUT cada una);
+            # pika no atiende heartbeats mientras el callback corre
             conexion, canal = conectar(cfg, heartbeat=cfg.mq_heartbeat)
             declarar_cola(canal, cfg.cola_nuevas)
             declarar_cola(canal, cfg.cola_filtradas)

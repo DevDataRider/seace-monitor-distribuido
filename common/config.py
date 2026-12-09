@@ -13,7 +13,11 @@ class Config:
         self.rabbitmq_port = int(os.environ.get("RABBITMQ_PORT", "5672"))
         self.rabbitmq_user = os.environ.get("RABBITMQ_USER", "guest")
         self.rabbitmq_password = os.environ.get("RABBITMQ_PASSWORD", "guest")
-        self.mq_heartbeat = int(os.environ.get("RABBITMQ_HEARTBEAT", "600"))
+        # Ninguna tarea de un consumidor debe durar mas que el heartbeat: pika no atiende heartbeats
+        # dentro del callback. Por eso los timeouts de abajo suman (2 llamadas) menos que el heartbeat.
+        self.seace_timeout = int(os.environ.get("SEACE_TIMEOUT", "15"))
+        self.smtp_timeout = int(os.environ.get("SMTP_TIMEOUT", "15"))
+        self.mq_heartbeat = int(os.environ.get("RABBITMQ_HEARTBEAT", "60"))
         self.cola_nuevas = os.environ.get("COLA_NUEVAS", "nuevas")
         self.cola_filtradas = os.environ.get("COLA_FILTRADAS", "filtradas")
 

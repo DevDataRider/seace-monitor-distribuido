@@ -19,7 +19,7 @@ def obtener_detalle(id_contrato):
     """Etapas del contrato (mismo endpoint que obtener_detalle del scraper original)."""
     url = f"{cfg.seace_base}/v1/s8uit-services/buscadorpublico/contrataciones/listar-completo"
     try:
-        r = requests.get(url, headers=HEADERS, params={"id_contrato": id_contrato}, timeout=30)
+        r = requests.get(url, headers=HEADERS, params={"id_contrato": id_contrato}, timeout=cfg.seace_timeout)
         r.raise_for_status()
         return r.json().get("uitContratoEtapaProjectionList", [])
     except Exception as e:
@@ -31,7 +31,7 @@ def obtener_documentos(id_contrato):
     url = (f"{cfg.seace_base}/v1/s8uit-services/archivo/archivos-publico/"
            f"listar-archivos-contrato/{id_contrato}/1")
     try:
-        r = requests.get(url, headers=HEADERS, timeout=30)
+        r = requests.get(url, headers=HEADERS, timeout=cfg.seace_timeout)
         r.raise_for_status()
         docs = r.json()
         return docs if isinstance(docs, list) else []

@@ -54,7 +54,7 @@ def enviar(msg):
     correo = MIMEMultipart("alternative")
     correo["Subject"], correo["From"], correo["To"] = asunto, cfg.email_remitente, cfg.email_destino
     correo.attach(MIMEText(construir_email(msg), "html"))
-    with smtplib.SMTP_SSL(cfg.smtp_host, cfg.smtp_port) as srv:
+    with smtplib.SMTP_SSL(cfg.smtp_host, cfg.smtp_port, timeout=cfg.smtp_timeout) as srv:
         srv.login(cfg.email_remitente, cfg.email_password)
         srv.sendmail(cfg.email_remitente, cfg.email_destino, correo.as_string())
     log.info(f"[CORREO] {msg['id_contrato']} enviado a {cfg.email_destino}")
