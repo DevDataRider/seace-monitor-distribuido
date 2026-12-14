@@ -6,29 +6,7 @@ El script original está en https://github.com/DevDataRider/seace-monitor.
 
 ## Arquitectura
 
-```mermaid
-flowchart LR
-    S["SEACE<br/>(datos_demo/ en modo demo)"] --> C[colector]
-    subgraph MQ["RabbitMQ"]
-        N[["cola nuevas"]]
-        F[["cola filtradas"]]
-        DN[["nuevas.dlq"]]
-        DF[["filtradas.dlq"]]
-    end
-    C --> N
-    N --> F1[filtro 1]
-    N --> F2[filtro 2]
-    F1 --> F
-    F2 --> F
-    F --> NO[notificador]
-    NO --> PG[("PostgreSQL")]
-    NO --> M["correo SMTP<br/>(log en modo demo)"]
-    N -. "3 fallos" .-> DN
-    F -. "3 fallos" .-> DF
-    U[cliente] -- "JWT" --> A["API FastAPI"]
-    A --> PG
-    A -. "/estado" .-> MQ
-```
+![Arquitectura de SEACE Monitor](docs/arquitectura.png)
 
 Los servicios solo se comunican por red: AMQP entre ellos y RabbitMQ, SQL hacia PostgreSQL, HTTP hacia la API. Cada uno corre en su contenedor y copia dentro de la imagen el código común de `common/`. No hay volúmenes compartidos.
 
