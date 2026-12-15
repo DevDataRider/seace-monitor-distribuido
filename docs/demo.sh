@@ -31,7 +31,17 @@ paso 3 "Estado de los contenedores (docker compose ps)"
 docker compose ps
 pausa
 
-paso 4 "Lote de 200 mensajes y caida de la replica filtro-2 a los 8 s (docker stop -t 0 = SIGKILL)"
+paso 4 "Resumen por correo: 7 contrataciones de demo guardadas con notificado=false y disparo manual (UN solo correo)"
+esperar '[ "$(sql "SELECT count(*) FROM contrataciones")" = "7" ]' "7 filas de demo en PostgreSQL"
+echo "Filas en PostgreSQL: $(sql 'SELECT count(*) FROM contrataciones') (pendientes de correo: $(sql 'SELECT count(*) FROM contrataciones WHERE NOT notificado'))"
+echo "--- primer disparo ---"
+docker compose exec -T resumen python resumen.py --ahora 2>&1 | cut -c1-200
+echo "--- segundo disparo: ya no hay pendientes ---"
+docker compose exec -T resumen python resumen.py --ahora 2>&1 | cut -c1-200
+echo "Pendientes de correo ahora: $(sql 'SELECT count(*) FROM contrataciones WHERE NOT notificado')"
+pausa
+
+paso 5 "Lote de 200 mensajes y caida de la replica filtro-2 a los 8 s (docker stop -t 0 = SIGKILL)"
 python docs/publicar_lote_demo.py 200 &
 ( sleep 8
   victima=$(docker compose ps --format '{{.Name}}' filtro | grep -- '-2$')
@@ -42,26 +52,20 @@ esperar '[ "$(sql "SELECT count(*) FROM contrataciones")" = "207" ]' "207 filas 
 wait
 pausa
 
-paso 5 "Estado de las colas (mensajes pendientes y consumidores; las .dlq deben estar en 0)"
+paso 6 "Estado de las colas (mensajes pendientes y consumidores; las .dlq deben estar en 0)"
 docker compose exec -T rabbitmq rabbitmqctl list_queues name messages consumers
 pausa
 
-paso 6 "Filas en la API: sin token -> 401, login, con token -> 200"
+paso 7 "Filas en la API: sin token -> 401, login, con token -> 200"
 esperar 'curl -s -o /dev/null -w "%{http_code}" "http://localhost:$API_PORT/estado" | grep -q 200' "API lista"
 echo -n "GET /contrataciones sin token:  HTTP "; curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:$API_PORT/contrataciones"
 TOKEN=$(curl -s -X POST -H 'Content-Type: application/json' -d "{\"usuario\":\"$API_USER\",\"password\":\"$API_PASS\"}" \
   "http://localhost:$API_PORT/login" | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')
 [ -n "$TOKEN" ] && echo "POST /login: token recibido (no se muestra)" || echo "POST /login: FALLO"
 echo -n "GET /contrataciones con token:  HTTP "; curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" "http://localhost:$API_PORT/contrataciones?limite=100"
-echo "Filas en PostgreSQL: $(sql 'SELECT count(*) FROM contrataciones') (pendientes de correo: $(sql 'SELECT count(*) FROM contrataciones WHERE NOT notificado'))"
-pausa
-
-paso 7 "Disparo manual del resumen: UN solo correo con todo lo pendiente; el segundo disparo no envia nada"
-echo "--- primer disparo (la linea [CORREO] se recorta a 200 caracteres) ---"
-docker compose exec -T resumen python resumen.py --ahora 2>&1 | cut -c1-200
-echo "--- segundo disparo ---"
-docker compose exec -T resumen python resumen.py --ahora 2>&1 | cut -c1-200
-echo "Pendientes de correo ahora: $(sql 'SELECT count(*) FROM contrataciones WHERE NOT notificado')"
+# Las 200 del lote quedan pendientes a proposito: saldrian en el siguiente resumen (8:00 o 16:00).
+# No se envian ahora porque Gmail recorta los correos HTML muy largos.
+echo "Filas en PostgreSQL: $(sql 'SELECT count(*) FROM contrataciones') (ya enviadas: $(sql 'SELECT count(*) FROM contrataciones WHERE notificado'); pendientes del proximo resumen: $(sql 'SELECT count(*) FROM contrataciones WHERE NOT notificado'))"
 pausa
 
 paso 8 "Apagar todo y borrar volumenes (down -v)"
