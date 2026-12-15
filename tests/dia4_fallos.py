@@ -92,7 +92,7 @@ def cola(nombre):
 def arrancar(replicas=1):
     compose("down", "-v")
     subprocess.run(["docker", "compose", *FALLOS, "up", "-d", "--build", "--scale", f"filtro={replicas}",
-                    "rabbitmq", "postgres", "filtro", "notificador"], check=True, capture_output=True)
+                    "rabbitmq", "postgres", "filtro", "notificador", "resumen"], check=True, capture_output=True)
     esperar(lambda: logs("filtro").count("Esperando mensajes") >= replicas, "replicas del filtro", 120)
     esperar(lambda: "Esperando mensajes" in logs("notificador"), "notificador escuchando", 120)
     esperar(lambda: filas_pg() is not None, "postgres", 120)
@@ -113,27 +113,36 @@ def publicar(prefijo):
     return ids
 
 
-def correos():
-    return Counter(re.findall(r"\[CORREO\] (\S+) ", logs("notificador")))
+def enviar_resumen():
+    """Dispara el resumen a mano y devuelve sus lineas [CORREO] (el correo ya no sale del notificador)."""
+    r = compose("exec", "-T", "resumen", "python", "resumen.py", "--ahora")
+    return [l for l in (r.stdout + r.stderr).splitlines() if "[CORREO]" in l]
 
 
 def resumen(r, ids):
     """Perdida y duplicados medidos al final del escenario."""
-    filas, c = set(filas_pg()), correos()
+    filas = set(filas_pg())
     r["perdidos"] = len(set(ids) - filas)
-    r["sin_correo"] = len([i for i in filas if c[i] == 0])
-    r["correos_repetidos"] = sum(v - 1 for v in c.values() if v > 1)
     pubs = Counter(re.findall(r"(\S+) publicado en", logs("filtro")))
     r["publicaciones_repetidas"] = sum(v - 1 for v in pubs.values() if v > 1)
+    lineas_resumen = enviar_resumen()
+    r["resumenes"] = len(lineas_resumen)
+    r["sin_notificar"] = int(psql("SELECT count(*) FROM contrataciones WHERE NOT notificado"))
+    r["linea_resumen"] = lineas_resumen[0].split("|")[0:2] if lineas_resumen else []
     return filas
+
+
+def psql(consulta):
+    return compose("exec", "-T", "postgres", "psql", "-U", E["POSTGRES_USER"], "-d", E["POSTGRES_DB"], "-tAc", consulta).stdout.strip()
 
 
 def finales(r, ids, que):
     filas = resumen(r, ids)
     verificar(r["perdidos"] == 0, f"{que}: {len(filas)}/{N} filas en PostgreSQL, ningun id perdido",
               f"{que}: faltan {r['perdidos']} de {N} ids en PostgreSQL")
-    verificar(r["sin_correo"] == 0, "toda fila tiene su correo en el log",
-              f"{r['sin_correo']} filas sin correo en el log")
+    verificar(r["resumenes"] == 1 and f"{N} contrataciones" in r["linea_resumen"][-1],
+              f"--ahora envio 1 solo resumen con las {N} contrataciones", f"resumen inesperado: {r['linea_resumen']}")
+    verificar(r["sin_notificar"] == 0, "todas las filas quedaron notificado=true", f"{r['sin_notificar']} filas sin notificar")
 
 
 def progreso(minimo, maximo):
@@ -241,8 +250,8 @@ def esc_bd(r):
                       f"Mensajes con error en el notificador tras el reinicio: {len(lineas('notificador', 'Error procesando', desde=ini['notificador']))}."]
     r["evidencia"] = lineas("notificador", "Error procesando", "Postgres no disponible", "Conectado a Postgres", desde=ini["notificador"])
     finales(r, ids, "tras reiniciar PostgreSQL")
-    r["limitaciones"] = ("El correo es 'al menos una vez': si Postgres cae después de enviarlo y antes del commit el mensaje se reintenta "
-                         "y el correo se repite (se cuenta como correos repetidos, no como pérdida).")
+    r["limitaciones"] = ("Si Postgres cae entre el INSERT y el COMMIT el mensaje no se confirma (ACK) y se reintenta; ON CONFLICT "
+                         "evita filas duplicadas. El correo sale solo en el resumen, después de guardar.")
 
 
 def esc_broker(r):
@@ -291,9 +300,9 @@ def escribir_md(nuevos):
         md += [f"## Escenario `{nombre}`: {estado}", "", "| Aspecto | Detalle |", "|---|---|",
                f"| Qué se rompió | {r.get('roto', '-')} |", f"| Qué se observó | {obs or '-'} |",
                f"| Cómo se recuperó | {r.get('recuperacion', 'No se recuperó dentro del tiempo de espera.')} |",
-               f"| Pérdida | {r.get('perdidos', '?')} ids sin fila de {N}; {r.get('sin_correo', '?')} filas sin correo en el log |",
+               f"| Pérdida | {r.get('perdidos', '?')} ids sin fila de {N}; {r.get('sin_notificar', '?')} filas sin notificar tras el resumen |",
                f"| Duplicados | {r.get('publicaciones_repetidas', '?')} publicaciones repetidas en 'filtradas'; "
-               f"{r.get('correos_repetidos', '?')} correos repetidos |",
+               f"{r.get('resumenes', '?')} resumen(es) enviados por --ahora (se espera 1) |",
                f"| Limitaciones | {r.get('limitaciones', '-')} |", ""]
         if r.get("evidencia"):
             md += ["Evidencia (logs):", "", "```"] + r["evidencia"] + ["```", ""]

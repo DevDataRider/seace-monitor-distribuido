@@ -1,4 +1,4 @@
-"""Prueba del Dia 3: cadena completa colector -> filtro -> notificador -> PostgreSQL
+"""Prueba del Dia 3: cadena completa colector -> filtro -> notificador -> PostgreSQL -> resumen
 y la API (login, JWT, contrataciones, estado). Se verifica desde fuera: psql dentro
 del contenedor, logs de Docker y peticiones HTTP, sin tocar el codigo de los servicios."""
 import json
@@ -51,12 +51,14 @@ def main():
     usuario, clave = env["API_USUARIO"], env["API_PASSWORD"]
     db_usuario, db_nombre = env.get("POSTGRES_USER", "seace"), env.get("POSTGRES_DB", "seace")
 
-    def ids_en_tabla():
-        r = compose("exec", "-T", "postgres", "psql", "-U", db_usuario, "-d", db_nombre,
-                    "-tAc", "SELECT id_contrato FROM contrataciones ORDER BY 1")
+    def sql(consulta):
+        r = compose("exec", "-T", "postgres", "psql", "-U", db_usuario, "-d", db_nombre, "-tAc", consulta)
         if r.returncode != 0:
             raise ValueError("postgres aun no responde")
-        return r.stdout.split()
+        return r.stdout.strip()
+
+    def ids_en_tabla():
+        return sql("SELECT id_contrato FROM contrataciones ORDER BY 1").split()
 
     with open("datos_demo/contrataciones.json", encoding="utf-8") as f:
         demo = [r["idContrato"] for r in json.load(f)]
@@ -74,15 +76,28 @@ def main():
         assert sorted(ids) == sorted(IDS_ESPERADOS), f"filas inesperadas: {ids}"
         print(f"OK: la tabla tiene {len(ids)} filas unicas (DEMO-011 duplicado dio 1 sola fila).")
 
-        # (2) un solo correo por contratacion
-        logs = compose("logs", "notificador").stdout.splitlines()
-        correos = [l for l in logs if "[CORREO]" in l]
-        for id_c in IDS_ESPERADOS:
-            n = sum(1 for l in correos if f"[CORREO] {id_c} " in l)
-            assert n == 1, f"{id_c} tiene {n} correos en el log, se esperaba 1"
-        assert len(correos) == len(IDS_ESPERADOS), f"{len(correos)} correos en total"
-        assert sum("ya existia" in l for l in logs) == 1, "no se vio el duplicado descartado"
-        print(f"OK: {len(correos)} correos, uno por contratacion; el duplicado no envio otro.")
+        # (2) el notificador ya no envia correo: las 7 filas quedan pendientes y no hay ningun [CORREO]
+        pendientes = lambda: sql("SELECT count(*) FROM contrataciones WHERE NOT notificado")
+        assert pendientes() == "7", f"se esperaban 7 filas con notificado=false, hay {pendientes()}"
+        for servicio in ("notificador", "resumen"):
+            n = sum("[CORREO]" in l for l in compose("logs", servicio).stdout.splitlines())
+            assert n == 0, f"{n} lineas [CORREO] en {servicio} antes del resumen, se esperaban 0"
+        assert sum("ya existia" in l for l in compose("logs", "notificador").stdout.splitlines()) == 1, \
+            "no se vio el duplicado descartado"
+        print("OK: 7 filas con notificado=false, 0 correos antes del resumen; el duplicado no genero fila.")
+
+        # (2b) disparo manual: UN solo correo con las 7; un segundo disparo no envia nada
+        def ahora():
+            r = compose("exec", "-T", "resumen", "python", "resumen.py", "--ahora")
+            assert r.returncode == 0, f"--ahora fallo: {r.stderr[-300:]}"
+            return [l for l in (r.stdout + r.stderr).splitlines() if "[CORREO]" in l]
+        lineas = ahora()
+        assert len(lineas) == 1 and "[CORREO] resumen | 7 contrataciones" in lineas[0], f"resumen inesperado: {lineas}"
+        assert all(i in lineas[0] for i in IDS_ESPERADOS), "el resumen no lista las 7 contrataciones"
+        assert pendientes() == "0" and sql("SELECT count(*) FROM contrataciones WHERE notificado") == "7", \
+            "las 7 filas no quedaron notificado=true"
+        assert ahora() == [], "un segundo --ahora no debia enviar nada"
+        print("OK: --ahora envio 1 solo resumen con 7 contrataciones, las marco notificado=true y el segundo no envio nada.")
 
         # (4) /estado (primero: es lo que indica que la API ya arranco)
         esperar(lambda: requests.get(f"{base}/estado", timeout=5).status_code == 200, "/estado 200")
