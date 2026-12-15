@@ -7,14 +7,18 @@
   ],
   "recuperacion": "Al arrancar el notificador se entregaron los 40 mensajes acumulados en 1 s.",
   "perdidos": 0,
-  "sin_correo": 0,
-  "correos_repetidos": 0,
   "publicaciones_repetidas": 0,
+  "resumenes": 1,
+  "sin_notificar": 0,
+  "linea_resumen": [
+   "2026-12-15 03:37:15,298 [db] [CORREO] resumen ",
+   " 40 contrataciones "
+  ],
   "evidencia": [
-   "notificador-1  | 2026-12-09 03:09:11,731 [db] Conectado a RabbitMQ",
-   "notificador-1  | 2026-12-09 03:09:11,736 [db] Esperando mensajes en 'filtradas'",
-   "notificador-1  | 2026-12-09 03:10:01,051 [db] Conectado a RabbitMQ",
-   "notificador-1  | 2026-12-09 03:10:01,055 [db] Esperando mensajes en 'filtradas'"
+   "notificador-1  | 2026-12-15 03:36:21,183 [db] Conectado a RabbitMQ",
+   "notificador-1  | 2026-12-15 03:36:21,188 [db] Esperando mensajes en 'filtradas'",
+   "notificador-1  | 2026-12-15 03:37:13,151 [db] Conectado a RabbitMQ",
+   "notificador-1  | 2026-12-15 03:37:13,157 [db] Esperando mensajes en 'filtradas'"
   ],
   "limitaciones": "Solo se probó una parada limpia (stop), no un fallo del contenedor; la cola vive en el disco del broker."
  },
@@ -66,15 +70,19 @@
    "Mensajes con error en el notificador tras el reinicio: 1."
   ],
   "evidencia": [
-   "notificador-1  | 2026-12-09 03:12:32,758 [db] Error procesando mensaje: server closed the connection unexpectedly",
-   "notificador-1  | 2026-12-09 03:12:32,765 [db] Postgres no disponible (connection to server at \"postgres\" (172.18.0.2), port 5432 failed: FATAL:  the database system is shutting down",
-   "notificador-1  | 2026-12-09 03:12:34,799 [db] Conectado a Postgres"
+   "notificador-1  | 2026-12-15 03:38:09,107 [db] Error procesando mensaje: server closed the connection unexpectedly",
+   "notificador-1  | 2026-12-15 03:38:09,126 [db] Postgres no disponible (connection to server at \"postgres\" (172.18.0.2), port 5432 failed: Connection refused",
+   "notificador-1  | 2026-12-15 03:38:11,153 [db] Conectado a Postgres"
   ],
   "perdidos": 0,
-  "sin_correo": 0,
-  "correos_repetidos": 0,
   "publicaciones_repetidas": 0,
-  "limitaciones": "El correo es 'al menos una vez': si Postgres cae después de enviarlo y antes del commit el mensaje se reintenta y el correo se repite (se cuenta como correos repetidos, no como pérdida)."
+  "resumenes": 1,
+  "sin_notificar": 0,
+  "linea_resumen": [
+   "2026-12-15 03:38:46,763 [db] [CORREO] resumen ",
+   " 40 contrataciones "
+  ],
+  "limitaciones": "Si Postgres cae entre el INSERT y el COMMIT el mensaje no se confirma (ACK) y se reintenta; ON CONFLICT evita filas duplicadas. El correo sale solo en el resumen, después de guardar."
  },
  "broker": {
   "ok": true,
