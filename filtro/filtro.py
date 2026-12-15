@@ -5,20 +5,12 @@ import logging
 import pika.exceptions
 
 from common.config import cfg
+from common.filtros import PALABRAS_CLAVE, ESTADOS
 from common.mq import conectar, declarar_cola, publicar, consumir
 from common.seace import obtener_detalle, obtener_documentos
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [filtro] %(message)s")
 log = logging.getLogger("filtro")
-
-# Copia de FILTROS de referencia/config.py (sin el correo personal, que no aplica aqui)
-PALABRAS_CLAVE = [
-    "metalic", "estructura", "acero", "mantenimiento", "consultoria", "consultoría",
-    "contratista", "obra", "instalacion", "instalación", "techado", "cobertura",
-    "soldadura", "fierro", "construccion", "construcción", "refaccion", "refacción",
-    "remodelacion", "remodelación",
-]
-ESTADOS = ["Vigente"]
 
 
 def motivo_descarte(msg):
