@@ -45,6 +45,9 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+      # en modo real consulta que contrataciones ya existen; en demo no usa la base
+      postgres:
+        condition: service_healthy
     networks: [seace_net]
     restart: on-failure
 

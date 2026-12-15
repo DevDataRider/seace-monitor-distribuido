@@ -47,6 +47,27 @@ def construir_mensaje(r):
     }
 
 
+def solo_nuevas(registros):
+    """Modo real: deja solo las contrataciones que aun no estan en PostgreSQL (UNA consulta para las 100).
+    Si la base falla se publica todo igual: es mejor repetir trabajo que perder datos."""
+    ids = [str(r.get("idContrato", "")) for r in registros]
+    try:
+        from common import db  # import aqui: en modo demo no se usa la base
+        conexion = db.abrir(cfg)
+        try:
+            with conexion.cursor() as cur:
+                cur.execute("SELECT id_contrato FROM contrataciones WHERE id_contrato = ANY(%s)", (ids,))
+                vistos = {fila[0] for fila in cur.fetchall()}
+        finally:
+            conexion.close()
+    except Exception as e:
+        log.error(f"No se pudo consultar PostgreSQL ({e}); se publican todas las contrataciones")
+        return registros
+    nuevas = [r for r, i in zip(registros, ids) if i not in vistos]
+    log.info(f"{len(nuevas)} nuevas de {len(registros)} ({len(vistos)} ya vistas)")
+    return nuevas
+
+
 def recolectar():
     # El filtrado por palabras clave lo hace el servicio 'filtro' (etapa siguiente del pipeline);
     # el colector solo recolecta y normaliza.
@@ -57,7 +78,7 @@ def recolectar():
 
     registros = obtener_todos_real()
     log.info(f"Descargados {len(registros)} registros del SEACE")
-    return registros
+    return solo_nuevas(registros)  # el modo demo no llega aqui: su comportamiento no cambia
 
 
 def main():

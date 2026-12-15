@@ -63,6 +63,9 @@ def main():
             print(f"OK: la cola '{cola}' recibio los {ESPERADO} mensajes de demo.")
         except AssertionError as e:
             print(f"FALLO: {e}")
+            # diagnostico: si vuelve a fallar, queda a la vista por que el colector no publico
+            subprocess.run(["docker", "compose", "ps", "-a"])
+            subprocess.run(["docker", "compose", "logs", "--tail", "20", "colector", "postgres"])
             sys.exit(1)
     finally:
         print("Apagando contenedores (docker compose down)...")

@@ -43,7 +43,9 @@ def enriquecer(msg):
         msg["documentos"] = muestra.get("_documentos", [])
     else:
         msg["etapas"] = obtener_detalle(idc)
+        time.sleep(cfg.seace_pausa)  # pausa entre detalle y documentos: menos ritmo hacia SEACE
         msg["documentos"] = obtener_documentos(idc)
+        time.sleep(cfg.seace_pausa)  # y al final de cada contratacion (solo modo real: en demo no hay pausa nueva)
     return msg
 
 
