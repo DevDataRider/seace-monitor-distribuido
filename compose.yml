@@ -79,6 +79,25 @@ services:
     networks: [seace_net]
     restart: on-failure
 
+  resumen:
+    build:
+      context: .
+      dockerfile: resumen/Dockerfile
+    env_file: .env
+    # Estas variables se pueden cambiar por corrida sin tocar .env (p. ej. CORREO_REAL=1 docker compose up -d resumen)
+    environment:
+      CORREO_REAL: ${CORREO_REAL:-0}
+      RESUMEN_HORAS: ${RESUMEN_HORAS:-08:00,16:00}
+      RESUMEN_CHEQUEO_SEGUNDOS: ${RESUMEN_CHEQUEO_SEGUNDOS:-30}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+    # Solo habla con Postgres: sin puertos publicados y sin RabbitMQ
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [seace_net]
+    restart: on-failure
+
   api:
     build:
       context: .
