@@ -1,108 +1,104 @@
 # Guion de la demo (unos 5 minutos)
 
-**Este guion se ensayó el 2026-12-13** (pasos 1 a 4 y cierre), con los resultados reales anotados en cada paso. El ensayo ejecutó el reparto y la caída en dos corridas separadas; la corrida única del paso 3 es la fusión de ambas y está por probar tal cual. Lo que además medimos en pruebas automáticas está marcado con su archivo. Lo único que no se miró con los ojos en el ensayo es la interfaz web del panel: los datos de colas y consumidores salieron de la misma API de gestión que usa el panel.
+La demo completa está en `docs/demo.sh`: una sola terminal, ocho pasos y una pausa «Enter para continuar» entre cada uno. Cada paso imprime un título que dice qué se está mostrando. Se corre desde Git Bash:
 
-Los comandos son para Git Bash o WSL, desde la raíz del repositorio. Hacen falta dos terminales abiertas: la 1 para correr el sistema y la 2 para matar la réplica en el paso 3.
+```
+bash docs/demo.sh
+```
+
+Los datos que se citan abajo salen de las corridas de `docs/demo.sh`, de `tests/resultados/fallos.md` y de `tests/resultados/carga.md`. Lo que no se midió se dice como tal. Lo que no miramos con los ojos es la interfaz web del panel de RabbitMQ: los números de colas y consumidores salen de su API de gestión y de `rabbitmqctl`.
 
 ## Antes de empezar (no cuenta en los 5 minutos)
 
-1. `.env` con `JWT_SECRET` y `API_PASSWORD` rellenados (ver README).
-2. Docker Desktop encendido y sin el sistema levantado: `docker compose down -v`.
-3. Navegador con http://localhost:15672 listo. El usuario es `seace` (el valor de `RABBITMQ_USER` en `.env`, no `guest`) y la contraseña es `RABBITMQ_PASSWORD`.
+1. Empezar unos 10 minutos antes: la primera construcción de imágenes y el arranque de RabbitMQ y PostgreSQL tardan.
+2. Docker Desktop encendido. El script ya hace `docker compose down -v` al principio y al final, pero entre repeticiones hay que dejarlo terminar o correr `docker compose down -v` a mano.
+3. `.env` con `JWT_SECRET` y `API_PASSWORD` rellenados (ver README). El script los lee sin mostrarlos. **No abrir `.env` en pantalla.**
+4. Elegir la variante del correo (ver más abajo) y dejar `CORREO_REAL` en `.env` como corresponda.
+5. Opcional: el navegador con http://localhost:15672 abierto. El usuario es `seace` (el valor de `RABBITMQ_USER` en `.env`, no `guest`) y la contraseña es `RABBITMQ_PASSWORD`. El panel no es necesario para el script.
 
-## 1. Levantar todo (0:00 a 1:00)
+## Variantes de la demo
 
-```
-docker compose up --build -d --scale filtro=2
-docker compose ps
-```
+- **Variante A, correo real (`CORREO_REAL=1`)**: en `.env` también van `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `EMAIL_REMITENTE`, `EMAIL_DESTINO` y `EMAIL_PASSWORD` (contraseña de aplicación). En el paso 4 llega a la bandeja un correo HTML con las 7 contrataciones de demo; tener Gmail abierto en el navegador. En nuestra prueba con esos 7 datos el envío tardó unos 3 s.
+- **Variante B, plan B (`CORREO_REAL=0`)**: no se envía nada. En el paso 4 se ve en la terminal UNA línea `[CORREO] resumen | 7 contrataciones | ids`. Usarla si no hay internet o falla Gmail.
 
-Mostrar: siete contenedores en marcha (rabbitmq, postgres, colector, notificador, api y dos de filtro).
+**Por qué el resumen va antes del lote:** Gmail recorta los correos HTML muy largos (muestra «Ver mensaje completo» y oculta el final). Con el lote de 200 el correo tendría 207 filas con su cronograma y sus documentos y saldría recortado. Por eso la demo manda el resumen cuando solo están las 7 de demo, y después del lote solo muestra filas, colas y API. Las 200 del lote quedan con `notificado=false`: saldrían en el siguiente resumen automático.
 
-Decir: cada servicio es un contenedor distinto y se hablan solo por la red. El colector publica en `nuevas`, el filtro (dos réplicas) pasa lo que sirve a `filtradas`, el notificador guarda en PostgreSQL y envía el correo, y la API lee de PostgreSQL. En modo demo no se llama a SEACE ni se envía correo real.
+## Los pasos de `docs/demo.sh`
 
-Si el arranque tarda, es la carrera entre el healthcheck y el broker: los servicios reintentan solos con espera 2, 4, 8 s. Lo vimos en los logs de las pruebas (`tests/resultados/fallos.md`).
+Los tiempos son aproximados y suman unos 5 minutos si se habla con fluidez. Los pasos 1 y 2 incluyen espera real de la máquina: mientras corren, explicar la arquitectura.
 
-## 2. Panel de RabbitMQ (1:00 a 2:00)
+### Pasos 1 y 2: levantar y esperar a las dos réplicas (0:00 a 1:15)
 
-Abrir http://localhost:15672, pestaña Queues.
+El script hace `docker compose down -v`, luego `docker compose up --build -d --scale filtro=2` y espera, preguntándole a la API del panel de RabbitMQ, a que la cola `nuevas` tenga 2 consumidores. No se conforma con que los contenedores estén «healthy».
 
-Mostrar: las colas `nuevas`, `filtradas`, `nuevas.dlq` y `filtradas.dlq`, todas durables. Abrir `nuevas` y buscar la sección Consumers: aparecen las dos réplicas del filtro. Verificado en el ensayo por la API de gestión: 2 consumidores en `nuevas`, cada uno con ACK manual y prefetch 1 (y por logs en `tests/dia2_filtro.py`). `filtradas` tiene 1 consumidor: el notificador.
+Mostrar: el mensaje «OK: la API del panel reporta 2 consumidores en 'nuevas'».
 
-Decir: los mensajes son persistentes y el ACK es manual. Si un mensaje falla 3 veces va a la cola `.dlq`.
+Decir:
+- **Middleware**: RabbitMQ es el middleware de mensajería. Desacopla a los servicios: cada uno es un contenedor y se hablan solo por red.
+- **Sockets/TCP**: la comunicación es AMQP sobre TCP (puerto 5672) entre servicios y broker, y SQL sobre TCP (5432) hacia PostgreSQL, dentro de la red `seace_net`. Solo se publican al host el panel (15672) y la API (8000).
+- Los servicios reintentan la conexión con espera exponencial (2, 4, 8 s…) si el broker aún no acepta conexiones.
 
-Para ver el resultado de los 15 mensajes de demo:
+### Paso 3: estado de los contenedores (1:15 a 1:45)
 
-```
-docker compose logs notificador | grep "\[CORREO\]"
-```
+El script ejecuta `docker compose ps`.
 
-Esperado: 7 líneas, una por contratación. De los 15 registros pasan el filtro 8, y `DEMO-011` está repetido, así que queda una sola fila. Eso lo comprueba `tests/dia3_notificador_api.py`.
+Mostrar: ocho contenedores en marcha: rabbitmq, postgres, colector, notificador, resumen, api y dos de filtro.
 
-Ojo si la demo pasa de 5 minutos desde el `up`: el colector, en modo demo, vuelve a publicar los 15 registros cada 300 s (`COLECTOR_INTERVALO_SEGUNDOS`). En ese segundo ciclo el filtro publica 8 líneas `DEMO-` más, pero PostgreSQL las ignora por `ON CONFLICT` y no sale ningún correo nuevo (ensayo: 216 publicaciones en el filtro, 207 filas y 207 correos). Sirve de ejemplo de idempotencia.
+Decir (**productor-consumidor**): el colector (productor) publica en `nuevas`; el filtro (consumidor y a la vez productor) pasa lo que sirve a `filtradas`; el notificador (consumidor) guarda en PostgreSQL; el resumen envía el correo; la API lee de PostgreSQL. En modo demo no se llama a SEACE.
 
-## 3. Reparto entre las dos réplicas y caída de una (2:00 a 4:00)
+### Paso 4: las 7 de demo y el disparo manual del resumen (1:45 a 2:45)
 
-Con solo 15 mensajes el reparto dura un par de segundos, así que publicamos un lote de 200 y, con él en marcha, matamos una réplica. En la terminal 2 se deja escrito el comando de matar (más abajo).
+El script espera a que aparezcan las 7 contrataciones de demo en PostgreSQL y muestra que están pendientes de correo (`notificado=false`). Luego ejecuta dos veces `docker compose exec -T resumen python resumen.py --ahora`.
 
-Terminal 1:
+Mostrar:
+- Primer disparo: UNA sola línea `[CORREO] resumen | 7 contrataciones | …` (variante B) o «resumen enviado a …» y el correo en la bandeja (variante A). Después, «Resumen manual: 7 contrataciones enviadas».
+- Segundo disparo: «Sin pendientes: no se envía nada». Pendientes ahora: 0.
 
-```
-python docs/publicar_lote_demo.py 200
-```
+Decir:
+- **Consistencia**: de los 15 registros de demo pasan el filtro 8, pero uno (`DEMO-011`) está repetido a propósito: PostgreSQL lo ignora por `ON CONFLICT DO NOTHING` y quedan 7 filas. Guardar y avisar son pasos separados.
+- **Tolerancia a fallos**: en producción el resumen sale solo a las 8:00 y a las 16:00 (hora de Lima). Si la PC estaba apagada, al encender detecta el horario vencido y envía lo pendiente. `notificado=true` se guarda solo después de enviar bien; si el SMTP falla, los pendientes se conservan y se reintenta en el siguiente ciclo (lo comprueba `tests/dia5_resumen.py`).
+- Es UN solo correo con una tabla, como el script original, y no uno por contratación.
 
-Mostrar en el panel (Queues, cola `nuevas`, sección Consumers): los 2 consumidores. `nuevas` baja y `filtradas` sube. El panel refresca sus estadísticas cada unos 5 s, así que las cifras se mueven a saltos. Todo el lote tarda unos 30 segundos desde que se lanza el script (en el ensayo, 31 s): los 20 s de proceso puro (200 mensajes x 0,2 s / 2 réplicas) más la publicación por HTTP, que va mensaje a mensaje.
+### Paso 5: lote de 200 y caída de una réplica (2:45 a 4:00)
 
-Decir: es el patrón de consumidores competidores. Las dos réplicas leen de la misma cola y RabbitMQ entrega un mensaje a la vez a cada una (prefetch 1). Medimos 106,80 s con una réplica y 51,90 s con dos para 500 mensajes (`tests/carga.py`, 2,06 veces más rápido). La pausa de 0,2 s por mensaje simula la latencia de las llamadas HTTP a SEACE. Es un supuesto y no la medimos.
+El script publica 200 mensajes con `docs/publicar_lote_demo.py` y, a los 8 s, mata la réplica `filtro-2` con `docker stop -t 0` (equivale a matar el proceso sin avisar; Docker no la reinicia). Luego espera de verdad a que haya 207 filas en PostgreSQL (7 de demo y 200 del lote). No hay segundo resumen en este paso.
 
-Terminal 2, a los 5 u 8 segundos de lanzar el lote (en el ensayo, a los 6 s):
+Mostrar: la línea «Matando …filtro-2» y, al final, «OK: 207 filas en PostgreSQL: no se perdió ningún mensaje…». La publicación por HTTP, mensaje a mensaje, es la parte más lenta del lote.
 
-```
-docker compose ps filtro
-docker stop -t 0 seace-monitor-distribuido-filtro-2
-docker compose logs --tail 5 filtro
-```
+Decir:
+- **Replicación**: son dos réplicas del mismo servicio que leen de la misma cola (consumidores competidores). RabbitMQ entrega un mensaje a la vez a cada una (prefetch 1). Medimos 106,80 s con una réplica y 51,90 s con dos para 500 mensajes (`tests/carga.py`, 2,06 veces más rápido). La pausa de 0,2 s por mensaje simula la latencia de las llamadas a SEACE: es un supuesto, no la medimos.
+- **Tolerancia a fallos**: el mensaje que la réplica muerta tenía sin confirmar vuelve a la cola y lo procesa la otra. En `tests/dia4_fallos.py` (escenario `filtro`) RabbitMQ contó 1 mensaje reentregado y las 40 filas llegaron 35 s después del fallo.
+- **Consistencia**: si un mensaje se repitiera, PostgreSQL lo ignora por `ON CONFLICT DO NOTHING` y no queda una fila duplicada.
 
-El nombre del contenedor sale de `docker compose ps`; en el ensayo era `seace-monitor-distribuido-filtro-2`. `docker stop -t 0` equivale a matar el proceso sin avisar y, al ser una parada manual, Docker no la reinicia (queda `Exited (137)`, con política `on-failure`).
+### Paso 6: estado de las colas (4:00 a 4:20)
 
-Mostrar: en los logs, solo `filtro-1` sigue escribiendo líneas `publicado en`. En el panel, `nuevas` debe pasar a 1 consumidor y el contador de reentregas (`redeliver` en la API de gestión) a 1. Ambos valores los vimos por la API al terminar el ensayo, pero no los miramos en la interfaz mientras ocurría: comprobar cómo y cuándo los muestra el panel antes de la presentación. Cuando termine el lote:
+El script ejecuta `rabbitmqctl list_queues name messages consumers`.
 
-```
-docker compose logs filtro | grep "publicado en" | grep LOTE- | cut -d'|' -f1 | sort | uniq -c
-docker compose exec postgres sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB -c "select count(*) from contrataciones"'
-```
+Mostrar: `nuevas` y `filtradas` con 0 mensajes; `nuevas.dlq` y `filtradas.dlq` con 0; `nuevas` con 1 consumidor (la réplica que sigue viva) y `filtradas` con 1 (el notificador).
 
-Esperado: el primer comando suma 200 en total, pero el reparto ya no es parejo porque una réplica murió a mitad (en el ensayo, 169 y 31). Sin matar a nadie, el reparto fue parejo: 108 y 108 en una corrida en la que se contaron también las líneas `DEMO-`. El segundo comando da 207 filas (7 de demo y 200 del lote), sin ninguna perdida.
+Decir: las colas son durables, los mensajes persistentes y el ACK es manual. Un mensaje que falla 3 veces va a la cola `.dlq`. Tras la caída de la réplica no se perdió nada.
 
-Decir: el mensaje que la réplica muerta tenía sin confirmar vuelve a la cola y lo procesa la otra. En el ensayo RabbitMQ contó 1 mensaje reentregado y quedaron las 207 filas. En `tests/dia4_fallos.py` (escenario `filtro`) también fue 1 reentrega y quedaron las 40 filas. Si el mensaje se repitiera, PostgreSQL lo ignora por `ON CONFLICT` y no se envía otro correo.
+### Paso 7: filas en la API (4:20 a 5:00)
 
-**Si se quiere mostrar el reparto por separado (sin matar nada) y después la caída:** entre los dos hay que hacer `docker compose down -v` y volver a levantar con `docker compose up --build -d --scale filtro=2` (y esperar unos 20 s a que se procesen los 15 de demo). El script publica siempre los mismos ids, de `LOTE-0000` a `LOTE-0199`, así que un segundo lote no añade filas: PostgreSQL ignora los ids repetidos y el conteo de 207 saldría igual aunque se perdiera un mensaje, es decir, la comprobación no probaría nada.
+El script espera a que `/estado` responda 200 y muestra: `/contrataciones` sin token → 401, `/login` (el token se recibe pero no se imprime) y `/contrataciones` con token → 200. Termina con el conteo: 207 filas, 7 ya enviadas y 200 pendientes del próximo resumen.
 
-## 4. Login y consulta a la API (4:00 a 5:00)
+Decir (**HTTP**): la API es REST sobre HTTP. El JWT va en la cabecera `Authorization: Bearer`; está firmado con una clave de variable de entorno y vence a los 60 minutos. La API solo lee de PostgreSQL.
 
-Sustituir `<API_PASSWORD>` por el valor de `.env` y `<token>` por el que devuelve el login:
+### Paso 8 y cierre (5:00)
 
-```
-curl -s -X POST http://localhost:8000/login -H "Content-Type: application/json" -d '{"usuario":"admin","password":"<API_PASSWORD>"}'
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/contrataciones
-curl -s "http://localhost:8000/contrataciones?limite=3" -H "Authorization: Bearer <token>"
-curl -s http://localhost:8000/estado
-```
+El script ejecuta `docker compose down -v` y termina con «Demo terminada».
 
-Mostrar: el login devuelve un token. Sin token, `/contrataciones` responde 401. Con token devuelve 3 contrataciones. `/estado` muestra PostgreSQL y RabbitMQ en `ok`. Esos cuatro comportamientos los comprueba `tests/dia3_notificador_api.py`.
+Decir: con un heartbeat de 600 s el filtro no detectaba una caída de red; lo bajamos a 60 s. Ahora tarda unos 2 minutos en notarla (122 s en la prueba), y eso queda como limitación. La automatización corre solo mientras Docker y la PC estén encendidos: el script original corría en GitHub Actions. Las demás limitaciones están en el README.
 
-Decir: el JWT está firmado con una clave que sale de una variable de entorno y vence a los 60 minutos. La API solo lee de PostgreSQL.
+## Notas
 
-## Cierre
-
-```
-docker compose down -v
-```
-
-Decir: con un heartbeat de 600 s el filtro no detectaba una caída de red, y lo bajamos a 60 s. Ahora tarda unos 2 minutos en notarla, y eso queda como limitación. Las demás limitaciones están en el README.
+- Si la demo pasa de 5 minutos desde el `up`: el colector, en modo demo, vuelve a publicar los 15 registros cada 300 s (`COLECTOR_INTERVALO_SEGUNDOS`). PostgreSQL ignora los repetidos por `ON CONFLICT`, así que no aparecen filas ni correos nuevos. Sirve de ejemplo de idempotencia.
+- `docs/publicar_lote_demo.py` publica siempre los mismos ids, de `LOTE-0000` a `LOTE-0199`. Por eso el script empieza con `down -v`: un segundo lote sin borrar el volumen no añadiría filas, y el conteo de 207 no probaría nada.
+- Si hay que repetir la demo, correr de nuevo `bash docs/demo.sh` (ya empieza con `down -v`).
 
 ## Si algo falla durante la demo
 
 - Una réplica del filtro no aparece: `docker compose ps -a` y `docker compose logs filtro`.
 - La API no arranca: casi siempre `JWT_SECRET` o `API_PASSWORD` vacíos en `.env`. Se ve en `docker compose logs api`.
-- `curl` falla en PowerShell: usar Git Bash o `curl.exe` con las comillas escapadas.
+- El paso 4 no envía con `CORREO_REAL=1`: el comando termina con error y las contrataciones siguen pendientes. Ver el motivo en la salida o en `docker compose logs resumen` (login rechazado, sin internet, `SMTP_HOST` incorrecto) y reintentar con `--ahora`. Si no se arregla, pasar a la variante B poniendo `CORREO_REAL=0` en `.env` y `docker compose up -d resumen`.
+- `bash docs/demo.sh` falla en PowerShell: usar Git Bash.
