@@ -37,6 +37,8 @@ def construir_mensaje(r):
         "descripcion": r.get("desObjetoContrato", "") or "",
         "entidad": r.get("nomEntidad", "") or "",
         "estado": r.get("nomEstadoContrato", "") or "",
+        "tipo": r.get("nomObjetoContrato", "") or "",   # columnas que usa el correo resumen
+        "cierre": r.get("fecFinCotizacion", "") or "",
         "cotizar": bool(r.get("cotizar", False)),
         # etapas y documentos los agrega el 'filtro' solo a lo que pasa los filtros
         "etapas": [],

@@ -50,6 +50,11 @@ class Config:
         self.jwt_secret = os.environ.get("JWT_SECRET", "")
         self.jwt_expira_minutos = int(os.environ.get("JWT_EXPIRA_MINUTOS", "60"))
 
+        # Resumen por correo: CORREO_REAL es independiente de MODO_DEMO (0 = solo log, 1 = SMTP)
+        self.correo_real = os.environ.get("CORREO_REAL", "0") == "1"
+        self.resumen_horas = os.environ.get("RESUMEN_HORAS", "08:00,16:00")  # hora de Lima
+        self.resumen_chequeo = int(os.environ.get("RESUMEN_CHEQUEO_SEGUNDOS", "30"))
+
         self.intervalo_colector = int(os.environ.get("COLECTOR_INTERVALO_SEGUNDOS", "300"))
 
 
