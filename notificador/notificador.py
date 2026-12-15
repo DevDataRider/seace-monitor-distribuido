@@ -6,7 +6,6 @@ import pika.exceptions
 from common.config import cfg
 from common import db
 from common.mq import conectar, declarar_cola, consumir
-from correo import enviar
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [notificador] %(message)s")
 log = logging.getLogger("notificador")
@@ -20,18 +19,15 @@ def main():
             declarar_cola(canal, cfg.cola_filtradas)
 
             def procesar(msg, intento):
-                """Orden: INSERT (sin commit) -> correo -> COMMIT -> ACK (lo hace consumir()).
-                Si el correo falla, el rollback deshace la fila y el reintento volvera a
-                insertar y a enviar: el correo no se pierde. Si el proceso muere tras el
-                correo y antes del commit, el correo puede repetirse (al menos una vez)."""
+                """Orden: INSERT (notificado=false) -> COMMIT -> ACK (lo hace consumir()).
+                Ya no se envia correo aqui: el servicio 'resumen' junta los pendientes en UN
+                solo correo. Si muere entre COMMIT y ACK, el mensaje vuelve y ON CONFLICT lo ignora."""
                 nonlocal pg
                 if pg is None or pg.closed:
                     pg = db.conectar(cfg, autocommit=False)
                 try:
-                    if db.insertar_contratacion(pg, msg):
-                        enviar(msg)
-                    else:
-                        log.info(f"{msg['id_contrato']} ya existia: sin correo (idempotencia)")
+                    if not db.insertar_contratacion(pg, msg):
+                        log.info(f"{msg['id_contrato']} ya existia: ignorado (idempotencia)")
                     pg.commit()
                 except Exception:
                     if not pg.closed:

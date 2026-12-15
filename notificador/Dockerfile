@@ -7,6 +7,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # common/ se copia DENTRO de la imagen (nada de volumenes compartidos entre servicios)
 COPY common/ ./common/
-COPY notificador/notificador.py notificador/correo.py ./
+COPY notificador/notificador.py ./
 
 CMD ["python", "notificador.py"]
