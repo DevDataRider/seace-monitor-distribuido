@@ -4,6 +4,26 @@ Proyecto final de Sistemas Distribuidos (UNAC, 2026B). Partimos de un script sec
 
 El script original está en https://github.com/DevDataRider/seace-monitor.
 
+**Integrantes:** Aguilar Mendoza, Leidy Verónica · Bernales Ramos, Valerie Karla · Bravo Sánchez, Rider Arcenio. Docente: Eddie Malca.
+
+## Objetivo
+
+Diseñar, implementar y validar una versión distribuida del monitor de contrataciones del SEACE: que cumpla la misma función que el script original (descargar contrataciones, filtrarlas y enviar un correo HTML con las nuevas), pero repartiendo el trabajo entre servicios independientes que se comunican por mensajería y toleran fallos sin perder datos.
+
+## Qué es el producto
+
+SEACE Monitor es un sistema de 6 servicios más un broker de mensajes (RabbitMQ) y una base de datos (PostgreSQL). Cada servicio hace una sola tarea:
+
+1. **colector**: descarga las contrataciones y las publica, una por mensaje.
+2. **filtro** (2 réplicas): se queda con las que interesan (palabras clave, estado «Vigente», cotizables) y les agrega el cronograma y los documentos.
+3. **notificador**: guarda las que pasaron en PostgreSQL, sin repetir ninguna.
+4. **resumen**: envía UN correo HTML con todo lo pendiente, a las 8:00 y a las 16:00 (hora de Lima).
+5. **api**: permite consultar lo guardado (con login y JWT) y ver el estado del sistema.
+
+Arquitectura de microservicios orientada a eventos. Patrones aplicados: tuberías y filtros (*pipes and filters*), consumidores competidores (*competing consumers*), cola de mensajes fallidos (*dead letter queue*), receptor idempotente (*idempotent receiver*) y entrega «al menos una vez» (*at-least-once*).
+
+**Requisitos principales.** Funcionales: descargar del SEACE (o leer datos de muestra), filtrar, guardar sin duplicados, enviar un solo correo por horario y consultar por API. No funcionales: no perder mensajes ante fallos, escalar agregando réplicas del filtro, reconectarse solos, no publicar credenciales y cuidar las consultas al SEACE.
+
 ## Arquitectura
 
 ![Arquitectura de SEACE Monitor](docs/arquitectura.png)
@@ -77,7 +97,7 @@ El envío del correo se controla aparte, con `CORREO_REAL`, y es independiente d
 
 `docs/demo.sh` recorre la demo completa con una pausa entre pasos (ver `docs/guion-demo.md`): `bash docs/demo.sh`. Lee las credenciales de `.env` sin mostrarlas.
 
-Con `MODO_DEMO=0` el sistema usa SEACE real. No probamos este modo: no hicimos llamadas reales a SEACE. El envío por SMTP sí lo probamos, con datos de demo.
+Con `MODO_DEMO=0` el sistema usa el SEACE real. Lo probamos el 15 y el 16 de diciembre de 2026 (ver «Prueba real contra el SEACE»). El envío por SMTP lo probamos con datos de demo y con datos reales.
 
 En modo real cuidamos cuántas consultas hacemos a SEACE, porque el script original corría una vez por horario y SEACE bloqueó temporalmente nuestra IP (403) cuando consultábamos mucho más:
 
@@ -86,6 +106,34 @@ En modo real cuidamos cuántas consultas hacemos a SEACE, porque el script origi
 - El filtro espera `SEACE_PAUSA_SEGUNDOS` (1 s) entre la consulta de detalle y la de documentos, y al terminar cada contratación. Si SEACE responde 403 o 429 reintenta hasta 3 veces, esperando 2, 4 y 8 s. Si sigue fallando, publica la contratación sin detalle, como antes.
 
 En modo demo no hay ninguna pausa nueva ni consulta a PostgreSQL desde el colector: la demo se comporta igual que antes (`docs/demo.sh` no cambió). Lo único distinto en modo demo es que el contenedor del colector ahora espera a que PostgreSQL esté sano para arrancar.
+
+## Prueba real contra el SEACE
+
+Resultado de la prueba del 16/12/2026 (20:03 a 20:30, hora de Lima), con `MODO_DEMO=0`, `CORREO_REAL=1` y 2 réplicas del filtro:
+
+| Qué | Resultado |
+|---|---|
+| Descargadas del SEACE | 100 |
+| Descartadas por no tener palabra clave | 60 |
+| Descartadas por no ser cotizables | 7 |
+| Descartadas por su estado («Culminado») | 1 |
+| Publicadas en `filtradas` y guardadas | 32 |
+| Suma (60 + 7 + 1 + 32) | 100: no se perdió ninguna |
+| Respuestas 403 o 429 | 0 |
+| Correos enviados por el resumen | 1, con 32 contrataciones |
+
+El enlace «Ver anuncio» del correo abrió el anuncio correcto en el SEACE. Una prueba anterior (15/12), ya con las correcciones de abajo, dejó 17 contrataciones y tampoco tuvo 403 ni 429.
+
+Para repetirla (se hace UNA sola vez; si aparecen muchos 403 o 429, parar con `docker compose down -v` y no reintentar):
+
+```
+sed -i 's/^MODO_DEMO=.*/MODO_DEMO=0/' .env
+docker compose down -v && docker compose up --build -d --scale filtro=2
+docker compose logs colector filtro --no-log-prefix 2>&1 | grep -E "Descargados|Publicados|publicado en|descartado|403|429"
+docker compose exec resumen python resumen.py --ahora
+```
+
+Al terminar: `docker compose down -v` y devolver `.env` a `MODO_DEMO=1` y `CORREO_REAL=0`, para no dejar el sistema consultando al SEACE ni enviando correos.
 
 ## Pruebas
 
@@ -156,7 +204,7 @@ Una caída real tarda en detectarse del orden de dos heartbeats, unos 2 minutos 
 
 Si SEACE falla o no responde en 15 s, el filtro publica el mensaje con `etapas` y `documentos` vacíos. Solo reintenta ante un 403 o un 429; un fallo de red o un timeout no se reintenta. Una mejora sería distinguir un fallo de red de una respuesta vacía y reintentar solo el primero.
 
-Peor caso de una llamada a SEACE con reintentos: 4 respuestas 403 o 429 seguidas que tarden cerca de 15 s cada una, más 14 s de esperas, son 74 s, más que el heartbeat de 60 s, que dejamos igual. Como pika no atiende heartbeats dentro del callback, RabbitMQ cerraría la conexión y el mensaje se reentregaría: sin pérdida, pero con trabajo repetido. Con un 403 normal, que responde rápido, una llamada dura unos 14 s. No probamos estos reintentos contra SEACE real, solo con respuestas simuladas.
+Peor caso de una llamada a SEACE con reintentos: 4 respuestas 403 o 429 seguidas que tarden cerca de 15 s cada una, más 14 s de esperas, son 74 s, más que el heartbeat de 60 s, que dejamos igual. Como pika no atiende heartbeats dentro del callback, RabbitMQ cerraría la conexión y el mensaje se reentregaría: sin pérdida, pero con trabajo repetido. Con un 403 normal, que responde rápido, una llamada dura unos 14 s. Esos reintentos no se activaron contra el SEACE real (no recibimos 403 ni 429 en las pruebas reales); los probamos con respuestas simuladas.
 
 El resumen se entrega al menos una vez: si el servicio muere después de enviar el correo y antes de marcar `notificado=true`, el siguiente ciclo vuelve a enviar esas contrataciones. No forzamos esa ventana en las pruebas. Un candado de PostgreSQL evita que el ciclo automático y `--ahora` envíen a la vez.
 
