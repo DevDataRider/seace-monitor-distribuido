@@ -12,7 +12,7 @@ Diseñar, implementar y validar una versión distribuida del monitor de contrata
 
 ## Qué es el producto
 
-SEACE Monitor es un sistema de 6 servicios más un broker de mensajes (RabbitMQ) y una base de datos (PostgreSQL). Cada servicio hace una sola tarea:
+SEACE Monitor es un sistema de 5 servicios más un broker de mensajes (RabbitMQ) y una base de datos (PostgreSQL), 7 contenedores en total. Cada servicio hace una sola tarea:
 
 1. **colector**: descarga las contrataciones y las publica, una por mensaje.
 2. **filtro** (2 réplicas): se queda con las que interesan (palabras clave, estado «Vigente», cotizables) y les agrega el cronograma y los documentos.
@@ -56,14 +56,18 @@ El mensaje JSON lleva `id_contrato`, `descripcion`, `entidad`, `estado`, `cotiza
 
 ## Cómo correrlo
 
-Necesitamos Docker con Compose v2. Para las pruebas también Python 3 con `requests`.
+Necesitamos Docker con Compose v2 y Git. Para las pruebas también Python 3 con `requests`. En Windows los comandos se ejecutan desde Git Bash o WSL.
+
+El repositorio es privado: para clonarlo hace falta una cuenta de GitHub con acceso.
 
 ```
+git clone https://github.com/DevDataRider/seace-monitor-distribuido.git
+cd seace-monitor-distribuido
 cp .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-El segundo comando genera un secreto. Lo ejecutamos dos veces y pegamos los resultados en `JWT_SECRET` y `API_PASSWORD` de `.env`. La API no arranca si están vacíos. Después:
+El último comando genera un secreto. Lo ejecutamos dos veces y pegamos los resultados en `JWT_SECRET` y `API_PASSWORD` de `.env`. Si no hay Python, sirve `openssl rand -hex 32`. La API no arranca si están vacíos. Después:
 
 ```
 docker compose up --build --scale filtro=2
@@ -95,7 +99,7 @@ El envío del correo se controla aparte, con `CORREO_REAL`, y es independiente d
 - `CORREO_REAL=0` (valor de `.env.example`): el resumen no usa SMTP. Escribe UNA línea `[CORREO] resumen | N contrataciones | ids` y marca las filas como enviadas. Con `--ahora` la línea sale en la salida del propio comando, y con el envío automático en `docker compose logs resumen`.
 - `CORREO_REAL=1`: envía el correo de verdad por SMTP. Para Gmail usamos `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `EMAIL_REMITENTE`, `EMAIL_DESTINO` y en `EMAIL_PASSWORD` una contraseña de aplicación (no la de la cuenta). Con `MODO_DEMO=1` y `CORREO_REAL=1` llega al correo un resumen con los datos de demo, que es como probamos el envío real.
 
-`docs/demo.sh` recorre la demo completa con una pausa entre pasos (ver `docs/guion-demo.md`): `bash docs/demo.sh`. Lee las credenciales de `.env` sin mostrarlas.
+`docs/demo.sh` recorre la demo completa con una pausa entre pasos (ver `docs/guion-demo.md`): `bash docs/demo.sh` (en Windows, desde Git Bash o WSL). Lee las credenciales de `.env` sin mostrarlas.
 
 Con `MODO_DEMO=0` el sistema usa el SEACE real. Lo probamos el 15 y el 16 de diciembre de 2026 (ver «Prueba real contra el SEACE»). El envío por SMTP lo probamos con datos de demo y con datos reales.
 
@@ -127,7 +131,7 @@ El enlace «Ver anuncio» del correo abrió el anuncio correcto en el SEACE. Una
 Para repetirla (se hace UNA sola vez; si aparecen muchos 403 o 429, parar con `docker compose down -v` y no reintentar):
 
 ```
-sed -i 's/^MODO_DEMO=.*/MODO_DEMO=0/' .env
+sed -i 's/^MODO_DEMO=.*/MODO_DEMO=0/; s/^CORREO_REAL=.*/CORREO_REAL=1/' .env
 docker compose down -v && docker compose up --build -d --scale filtro=2
 docker compose logs colector filtro --no-log-prefix 2>&1 | grep -E "Descargados|Publicados|publicado en|descartado|403|429"
 docker compose exec resumen python resumen.py --ahora
